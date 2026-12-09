@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Sentinela DLP",
+  "version": "1.0.0",
+  "description": "Prevenção de vazamento de dados: bloqueia envio de credenciais, dados pessoais e código a IAs e sites de compartilhamento.",
+  "minimum_chrome_version": "110",
+  "permissions": [
+    "storage",
+    "alarms",
+    "identity",
+    "identity.email"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "detectors.js",
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+  "storage": {
+    "managed_schema": "managed_schema.json"
+  },
+  "icons": {
+    "128": "icon128.png"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}

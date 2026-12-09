@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinela DLP — Console</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262a33; --text:#e6e8eb; --muted:#8b93a1; --accent:#5b9cff;
+          --crit:#ff4d5e; --high:#ff9440; --med:#f5c542; --low:#5b9cff; --info:#6b7280; --ok:#3ecf8e; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f7f9; --panel:#fff; --line:#e3e6ea; --text:#111827; --muted:#6b7280; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:2; }
+  header h1 { font-size:16px; margin:0; font-weight:650; letter-spacing:.2px; }
+  nav button { background:none; border:0; color:var(--muted); padding:8px 12px; border-radius:6px; cursor:pointer; font:inherit; }
+  nav button.active { color:var(--text); background:var(--line); }
+  .spacer { flex:1; }
+  main { padding:20px; max-width:1500px; margin:0 auto; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:20px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card .v { font-size:26px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .card .l { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.5px; }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:550; font-size:12px; text-transform:uppercase; letter-spacing:.4px; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:color-mix(in srgb, var(--accent) 7%, transparent); }
+  td.num { font-variant-numeric:tabular-nums; text-align:right; }
+  .sev { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid currentColor; }
+  .sev.critical{color:var(--crit)} .sev.high{color:var(--high)} .sev.medium{color:var(--med)} .sev.low{color:var(--low)} .sev.info{color:var(--info)}
+  .tag { display:inline-block; padding:0 6px; margin:1px; border-radius:4px; background:var(--line); font-size:12px; }
+  .muted { color:var(--muted); } code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; }
+  pre { white-space:pre-wrap; word-break:break-all; background:var(--bg); border:1px solid var(--line); padding:10px; border-radius:8px; max-height:340px; overflow:auto; }
+  button.btn { background:var(--line); color:var(--text); border:1px solid var(--line); padding:5px 10px; border-radius:6px; cursor:pointer; font:inherit; font-size:13px; }
+  button.btn:hover { border-color:var(--accent); }
+  button.danger { color:var(--crit); } button.okb { color:var(--ok); }
+  .drawer { position:fixed; right:0; top:0; bottom:0; width:min(760px,100%); background:var(--panel); border-left:1px solid var(--line); padding:20px; overflow:auto; box-shadow:-10px 0 30px rgba(0,0,0,.3); z-index:5; display:none; }
+  .drawer.open { display:block; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  input, select, textarea { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+  .login { max-width:420px; margin:12vh auto; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:24px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+  .on { background:var(--ok); } .off { background:var(--crit); }
+  h2 { font-size:15px; margin:22px 0 10px; }
+</style>
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <h1 style="margin-top:0">Sentinela DLP</h1>
+  <p class="muted">Informe o token de administrador.</p>
+  <input id="tok" type="password" style="width:100%" placeholder="SENTINELA_ADMIN_TOKEN" autocomplete="off">
+  <div class="row"><button class="btn" id="enter">Entrar</button></div>
+</div>
+
+<div id="app" hidden>
+<header>
+  <h1>🛡️ Sentinela DLP</h1>
+  <nav id="nav">
+    <button data-v="alerts" class="active">Alertas</button>
+    <button data-v="hosts">Hosts</button>
+    <button data-v="events">Eventos</button>
+    <button data-v="audit">Auditoria</button>
+  </nav>
+  <div class="spacer"></div>
+  <span class="muted" id="updated"></span>
+  <button class="btn" id="logout">Sair</button>
+</header>
+<main>
+  <div class="cards" id="cards"></div>
+  <section id="v-alerts">
+    <div class="row">
+      <select id="f-status"><option value="open">Abertos</option><option value="investigating">Em investigação</option><option value="resolved">Resolvidos</option><option value="false_positive">Falso positivo</option><option value="">Todos</option></select>
+    </div>
+    <table><thead><tr><th>#</th><th>Severidade</th><th>Regra</th><th>Host</th><th>Usuário</th><th class="num">Eventos</th><th>Atualizado</th></tr></thead><tbody id="t-alerts"></tbody></table>
+  </section>
+  <section id="v-hosts" hidden>
+    <table><thead><tr><th>Host</th><th>Usuário</th><th class="num">Risco</th><th>Status</th><th>Integridade</th><th>Versão / SO</th><th>Visto</th><th>Ações</th></tr></thead><tbody id="t-hosts"></tbody></table>
+  </section>
+  <section id="v-events" hidden>
+    <div class="row"><input id="f-host" placeholder="filtrar host"><input id="f-type" placeholder="filtrar tipo"></div>
+    <table><thead><tr><th>Quando</th><th>Sev.</th><th>Origem</th><th>Tipo</th><th>Ação</th><th>Host</th><th>Resumo</th></tr></thead><tbody id="t-events"></tbody></table>
+  </section>
+  <section id="v-audit" hidden>
+    <table><thead><tr><th>Quando</th><th>Ator</th><th>Ação</th><th>Detalhes</th></tr></thead><tbody id="t-audit"></tbody></table>
+  </section>
+</main>
+<aside class="drawer" id="drawer"></aside>
+</div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sev = (s) => `<span class="sev ${esc(s)}">${esc(s)}</span>`;
+const ago = (ts) => { if (!ts) return "—"; const s = Date.now()/1000 - ts; if (s < 60) return `${s|0}s`; if (s < 3600) return `${(s/60)|0}min`; if (s < 86400) return `${(s/3600)|0}h`; return new Date(ts*1000).toLocaleString("pt-BR"); };
+let TOKEN = sessionStorage.getItem("sentinela_token") || "";
+let VIEW = "alerts";
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "Authorization": `Bearer ${TOKEN}`, "Content-Type": "application/json", ...(opts.headers||{}) } });
+  if (r.status === 401 || r.status === 403) { logout(); throw new Error("não autorizado"); }
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+function logout() { TOKEN = ""; sessionStorage.removeItem("sentinela_token"); $("#app").hidden = true; $("#login").hidden = false; }
+$("#enter").onclick = () => { TOKEN = $("#tok").value.trim(); sessionStorage.setItem("sentinela_token", TOKEN); start(); };
+$("#tok").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#enter").click(); });
+$("#logout").onclick = logout;
+$("#nav").onclick = (e) => { const v = e.target.dataset.v; if (!v) return; VIEW = v;
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.v === v));
+  document.querySelectorAll("main section").forEach(s => s.hidden = s.id !== `v-${v}`); refresh(); };
+$("#f-status").onchange = refresh; $("#f-host").onchange = refresh; $("#f-type").onchange = refresh;
+
+function summarize(e) {
+  const d = e.details || {};
+  if (d.command) return `<code>${esc(d.command.slice(0, 160))}</code>`;
+  if (d.remote_url) return `push → ${esc(d.remote_url)} (${esc((d.reasons||[]).join("; "))})`;
+  if (d.site) return `${esc(d.site)} ${esc(Object.keys((e.findings||{}).summary||{}).join(", "))}`;
+  if (e.findings && e.findings.summary) return esc(Object.entries(e.findings.summary).map(([k,v]) => `${k}×${v}`).join(", "));
+  return esc(JSON.stringify(d).slice(0, 160));
+}
+
+async function cards() {
+  const s = await api("/api/v1/stats");
+  const oa = s.open_alerts || {};
+  const items = [
+    ["Alertas críticos", oa.critical || 0], ["Alertas altos", oa.high || 0], ["Alertas médios", oa.medium || 0],
+    ["Bloqueios 24h", s.blocked_24h], ["Eventos 24h", s.events_24h], ["Hosts", s.hosts], ["Em lockdown", s.hosts_lockdown],
+  ];
+  $("#cards").innerHTML = items.map(([l, v]) => `<div class="card"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
+}
+
+async function loadAlerts() {
+  const st = $("#f-status").value;
+  const { alerts } = await api(`/api/v1/alerts${st ? `?status=${encodeURIComponent(st)}` : ""}`);
+  $("#t-alerts").innerHTML = alerts.map(a => `<tr class="click" data-id="${a.id}"><td>${a.id}</td><td>${sev(a.severity)}</td>
+    <td>${esc(a.rule_name)}<div class="muted">${esc(a.summary)}</div></td><td>${esc(a.host)}</td><td>${esc(a.user)}</td>
+    <td class="num">${a.count}</td><td>${ago(a.updated)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Nenhum alerta.</td></tr>`;
+  document.querySelectorAll("#t-alerts tr.click").forEach(tr => tr.onclick = () => openAlert(tr.dataset.id));
+}
+
+async function openAlert(id) {
+  const a = await api(`/api/v1/alerts/${id}`);
+  location.hash = `alert-${id}`;
+  const pb = (a.playbook_results || []).map(r => `<tr><td>${esc(r.playbook)}#${r.step}</td><td>${esc(r.action)}</td><td>${esc(r.status)}</td>
+      <td>${esc(r.detail || "")}${r.status === "pending_approval" ? ` <button class="btn okb" data-approve="${esc(r.playbook)}|${r.step}">Aprovar</button>` : ""}</td></tr>`).join("");
+  $("#drawer").innerHTML = `
+    <div class="row"><button class="btn" id="close">✕ Fechar</button><div class="spacer"></div>${sev(a.severity)}</div>
+    <h2>#${a.id} — ${esc(a.rule_name)}</h2>
+    <p>${esc(a.summary)}</p>
+    <p class="muted">Host <b>${esc(a.host)}</b> · Usuário <b>${esc(a.user)}</b> · ${a.count} evento(s) · regra ${esc(a.rule_id)}
+       ${(a.mitre||[]).map(m => `<span class="tag">${esc(m)}</span>`).join("")}</p>
+    <div class="row">
+      <select id="st">${["open","investigating","resolved","false_positive"].map(s => `<option ${s===a.status?"selected":""}>${s}</option>`).join("")}</select>
+      <input id="note" placeholder="nota do analista" style="flex:1">
+      <button class="btn" id="save">Salvar status</button>
+    </div>
+    <div class="row">
+      <button class="btn danger" data-cmd="lockdown">Lockdown do host</button>
+      <button class="btn" data-cmd="unlock">Liberar host</button>
+      <button class="btn" data-cmd="triage">Coletar triagem</button>
+      <button class="btn" data-cmd="clear_clipboard">Limpar clipboard</button>
+    </div>
+    <h2>Playbooks</h2>
+    <table><thead><tr><th>Passo</th><th>Ação</th><th>Status</th><th>Detalhe</th></tr></thead><tbody>${pb || `<tr><td colspan="4" class="muted">—</td></tr>`}</tbody></table>
+    <h2>Eventos</h2>
+    ${(a.events||[]).map(e => `<div class="row">${sev(e.severity)} <b>${esc(e.type)}</b> <span class="muted">${esc(e.source)} · ${esc(e.action)} · ${ago(e.ts)}</span></div><pre>${esc(JSON.stringify({details: e.details, findings: e.findings}, null, 2))}</pre>`).join("")}
+    <h2>Notas</h2>${(a.notes||[]).map(n => `<div class="muted">${ago(n.ts)} · ${esc(n.actor)} → ${esc(n.status)}: ${esc(n.note)}</div>`).join("") || `<div class="muted">—</div>`}`;
+  $("#drawer").classList.add("open");
+  $("#close").onclick = () => { $("#drawer").classList.remove("open"); history.replaceState(null, "", location.pathname); };
+  $("#save").onclick = async () => { await api(`/api/v1/alerts/${id}/status`, { method:"POST", body: JSON.stringify({ status: $("#st").value, note: $("#note").value }) }); openAlert(id); refresh(); };
+  $("#drawer").querySelectorAll("[data-cmd]").forEach(b => b.onclick = () => hostCmd(a.host, b.dataset.cmd, `alerta #${id}`).then(() => openAlert(id)));
+  $("#drawer").querySelectorAll("[data-approve]").forEach(b => b.onclick = async () => {
+    const [p, s] = b.dataset.approve.split("|");
+    if (!confirm(`Aprovar passo ${s} do playbook ${p}?`)) return;
+    await api(`/api/v1/alerts/${id}/approve/${encodeURIComponent(p)}/${s}`, { method: "POST" }); openAlert(id);
+  });
+}
+
+async function hostCmd(host, command, reason) {
+  if (command === "lockdown" && !confirm(`Colocar ${host} em LOCKDOWN? Transferências e pushes serão bloqueados.`)) return;
+  await api(`/api/v1/hosts/${encodeURIComponent(host)}/commands`, { method: "POST", body: JSON.stringify({ command, args: { reason: reason || "console" } }) });
+}
+
+async function loadHosts() {
+  const { hosts } = await api("/api/v1/hosts");
+  $("#t-hosts").innerHTML = hosts.map(h => {
+    const i = h.integrity || {};
+    const integ = i.git_hooks_ok === false ? `<span class="sev critical">hooks git ausentes</span>` : (h.last_heartbeat ? `<span class="sev info">ok</span>` : "—");
+    return `<tr><td>${esc(h.host)}</td><td>${esc(h.user)}</td><td class="num">${h.risk_now}</td>
+      <td><span class="dot ${h.online ? "on" : "off"}"></span>${h.online ? "online" : "offline"} ${h.lockdown ? `<span class="sev critical">LOCKDOWN</span>` : ""}</td>
+      <td>${integ}</td><td>${esc(h.agent_version || "")}<div class="muted">${esc(h.os || "")}</div></td><td>${ago(h.last_seen)}</td>
+      <td><button class="btn ${h.lockdown ? "okb" : "danger"}" data-h="${esc(h.host)}" data-c="${h.lockdown ? "unlock" : "lockdown"}">${h.lockdown ? "Liberar" : "Lockdown"}</button>
+          <button class="btn" data-h="${esc(h.host)}" data-c="triage">Triagem</button></td></tr>`; }).join("") || `<tr><td colspan="8" class="muted">Nenhum host.</td></tr>`;
+  document.querySelectorAll("#t-hosts [data-c]").forEach(b => b.onclick = () => hostCmd(b.dataset.h, b.dataset.c).then(refresh));
+}
+
+async function loadEvents() {
+  const q = new URLSearchParams(); if ($("#f-host").value) q.set("host", $("#f-host").value); if ($("#f-type").value) q.set("type", $("#f-type").value);
+  const { events } = await api(`/api/v1/events?${q}`);
+  $("#t-events").innerHTML = events.map(e => `<tr><td>${ago(e.ts)}</td><td>${sev(e.severity)}</td><td>${esc(e.source)}</td><td>${esc(e.type)}</td>
+    <td>${esc(e.action)}</td><td>${esc(e.host)}</td><td>${summarize(e)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Sem eventos.</td></tr>`;
+}
+
+async function loadAudit() {
+  const { audit } = await api("/api/v1/audit");
+  $("#t-audit").innerHTML = audit.map(a => `<tr><td>${ago(a.ts)}</td><td>${esc(a.actor)}</td><td>${esc(a.action)}</td><td><code>${esc(a.details)}</code></td></tr>`).join("");
+}
+
+async function refresh() {
+  try {
+    await cards();
+    await ({ alerts: loadAlerts, hosts: loadHosts, events: loadEvents, audit: loadAudit })[VIEW]();
+    $("#updated").textContent = `atualizado ${new Date().toLocaleTimeString("pt-BR")}`;
+  } catch (e) { $("#updated").textContent = `erro: ${e.message}`; }
+}
+
+async function start() {
+  if (!TOKEN) return logout();
+  $("#login").hidden = true; $("#app").hidden = false;
+  await refresh();
+  const m = location.hash.match(/^#alert-(\d+)$/); if (m) openAlert(m[1]);
+}
+setInterval(() => { if (TOKEN && !document.hidden) refresh(); }, 10000);
+start();
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!--
+  Sentinela DLP -> Wazuh. Copie para /var/ossec/etc/rules/sentinela_rules.xml no Wazuh manager.
+  O agente Wazuh instalado no servidor Sentinela lê /data/logs/alerts.jsonl (ver ossec-localfile.xml).
+  IDs na faixa de regras customizadas (100000-120000).
+-->
+<group name="sentinela,dlp,">
+  <rule id="100700" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="product">sentinela-dlp</field>
+    <field name="kind">alert</field>
+    <description>Sentinela DLP: alerta</description>
+  </rule>
+
+  <rule id="100701" level="5">
+    <if_sid>100700</if_sid>
+    <field name="severity">^low$|^medium$</field>
+    <description>Sentinela DLP [$(severity)]: $(rule_name) — host $(host)</description>
+  </rule>
+
+  <rule id="100702" level="10">
+    <if_sid>100700</if_sid>
+    <field name="severity">^high$</field>
+    <description>Sentinela DLP [high]: $(rule_name) — host $(host) usuário $(user)</description>
+    <mitre><id>T1048</id></mitre>
+  </rule>
+
+  <rule id="100703" level="14">
+    <if_sid>100700</if_sid>
+    <field name="severity">^critical$</field>
+    <description>Sentinela DLP [CRITICAL]: $(rule_name) — host $(host) usuário $(user)</description>
+    <mitre><id>T1567</id><id>T1041</id></mitre>
+  </rule>
+
+  <rule id="100710" level="12">
+    <if_sid>100700</if_sid>
+    <field name="rule_id">^TAMPER-</field>
+    <description>Sentinela DLP: adulteração do agente em $(host)</description>
+    <mitre><id>T1562.001</id></mitre>
+  </rule>
+
+  <!-- execve de ferramentas de transferência (auditd, key sentinela_transfer) -->
+  <rule id="100720" level="6">
+    <if_group>audit</if_group>
+    <field name="audit.key">sentinela_transfer</field>
+    <description>Ferramenta de transferência executada: $(audit.exe) por $(audit.auid)</description>
+    <mitre><id>T1048</id></mitre>
+  </rule>
+  <rule id="100721" level="10">
+    <if_group>audit</if_group>
+    <field name="audit.key">sentinela_secrets</field>
+    <description>Leitura de arquivo de credenciais: $(audit.file.name) por $(audit.exe)</description>
+    <mitre><id>T1552.001</id></mitre>
+  </rule>
+</group>

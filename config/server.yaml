@@ -1,0 +1,37 @@
+# Sentinela DLP — servidor central. Valores ${VAR} vêm de variáveis de ambiente (use um cofre/.env).
+server:
+  host: 0.0.0.0
+  port: 8443
+  tls_cert: ${SENTINELA_TLS_CERT:-}      # em produção: TLS aqui ou num reverse proxy (nginx/traefik)
+  tls_key: ${SENTINELA_TLS_KEY:-}
+  db_path: ${SENTINELA_DB:-/data/sentinela.db}
+  log_dir: ${SENTINELA_LOG_DIR:-/data/logs}  # alerts.jsonl / events.jsonl -> SIEM (Wazuh, Elastic, Splunk, Sentinel)
+  heartbeat_timeout: 300                  # agente silencioso por >5 min => alerta (possível adulteração)
+  retention_days: 180
+  cors_origins: []
+
+dashboard_url: ${SENTINELA_DASHBOARD_URL:-}
+
+auth:
+  admin_tokens: ["${SENTINELA_ADMIN_TOKEN}"]
+  enroll_tokens: ["${SENTINELA_ENROLL_TOKEN}"]   # usado só no 1º contato; cada host recebe token próprio
+  allow_reenroll: true                          # re-registro gera alerta "agent_reenrolled"
+  agent_tokens: []                              # legado (token compartilhado) — evite
+  ingest_tokens:                                # fontes externas: só podem enviar eventos
+    browser: ${SENTINELA_BROWSER_TOKEN:-}
+    github: ${SENTINELA_GITHUB_TOKEN:-}
+    wazuh: ${SENTINELA_WAZUH_TOKEN:-}
+
+rules_file: rules.yaml
+playbooks_file: playbooks.yaml
+policy_file: policy.yaml
+
+notifications:
+  slack:
+    webhook_url: ${SLACK_WEBHOOK_URL:-}
+  teams:
+    webhook_url: ${TEAMS_WEBHOOK_URL:-}
+  # webhook: {url: https://soar.empresa.com.br/hooks/sentinela, headers: {X-Api-Key: "${SOAR_KEY}"}}
+  # email: {smtp_host: smtp.empresa.com.br, smtp_port: 587, starttls: true, username: "...", password: "${SMTP_PASS}",
+  #         from: sentinela@empresa.com.br, to: [secops@empresa.com.br]}
+  # syslog: {host: siem.empresa.local, port: 514, protocol: udp}   # CEF

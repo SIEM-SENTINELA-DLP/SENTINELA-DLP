@@ -1,0 +1,232 @@
+# Regras de correlação do Sentinela DLP. Recarregue sem reiniciar: POST /api/v1/reload
+# Tipos: match | threshold | sequence  (ver sentinela/server/rules.py)
+rules:
+  # ------------------------------------------------------------ git
+  - id: GIT-001
+    name: Push com segredo ou para repositório não aprovado bloqueado
+    type: match
+    when: {type: git_push_blocked}
+    severity: high
+    severity_from_event: true
+    summary: "Push bloqueado em {{event.details.repo}} -> {{event.details.remote_url}}"
+    mitre: [T1567.001, T1552.001]
+    playbooks: [notify_secops]
+
+  - id: GIT-002
+    name: Push com achados permitido (modo monitor ou abaixo do limiar)
+    type: match
+    when: {type: git_push, action: warned}
+    severity: medium
+    summary: "Push com achados para {{event.details.remote_url}}"
+    playbooks: [notify_log]
+
+  - id: GIT-003
+    name: Repositório com hooksPath local (controle de push pode estar sendo ignorado)
+    type: match
+    when: {type: repo_hooks_override}
+    severity: low
+    suppress: 86400
+    playbooks: [notify_log]
+
+  # ------------------------------------------------------------ terminal / processos
+  - id: CMD-001
+    name: Comando de exfiltração bloqueado no terminal
+    type: match
+    when: {type: command_blocked}
+    severity: high
+    severity_from_event: true
+    summary: "Bloqueado: {{event.details.command}}"
+    mitre: [T1048, T1041]
+    playbooks: [notify_secops]
+
+  - id: CMD-002
+    name: Processo de exfiltração encerrado pelo agente (fora do shell interativo)
+    type: match
+    when: {type: exfil_process}
+    severity: high
+    severity_from_event: true
+    summary: "Processo {{event.details.pid}}: {{event.details.command}}"
+    mitre: [T1048, T1059]
+    playbooks: [notify_secops, triage_host]
+
+  - id: CMD-003
+    name: Credencial digitada em linha de comando
+    type: match
+    when: {type: secret_in_command}
+    severity: medium
+    suppress: 3600
+    playbooks: [notify_log]
+
+  # ------------------------------------------------------------ adulteração
+  - id: TAMPER-001
+    name: Controles do DLP desativados/adulterados
+    type: match
+    when: {details.tags: {contains: tamper}, action: {not: blocked}}
+    severity: critical
+    summary: "Possível adulteração em {{event.host}}: {{event.details.command}}"
+    mitre: [T1562.001]
+    playbooks: [notify_secops, contain_host]
+
+  - id: TAMPER-004
+    name: Tentativa de bypass do DLP impedida
+    type: match
+    when: {details.tags: {contains: tamper}, action: blocked}
+    severity: high
+    summary: "Tentativa impedida em {{event.host}}: {{event.details.command}}"
+    mitre: [T1562.001]
+    playbooks: [notify_secops]
+
+  - id: TAMPER-005
+    name: Controles locais ausentes (hooks git/shell não instalados ou removidos)
+    type: match
+    when: {type: heartbeat, action: integrity_failed}
+    severity: high
+    suppress: 86400
+    summary: "Integridade falhou em {{event.host}}: {{event.details.integrity}}"
+    mitre: [T1562.001]
+    playbooks: [notify_secops, triage_host]
+
+  - id: TAMPER-002
+    name: Agente parou de reportar
+    type: match
+    when: {type: agent_silent}
+    severity: high
+    summary: "Agente silencioso há {{event.details.silent_for_s}}s em {{event.host}}"
+    mitre: [T1562.001]
+    playbooks: [notify_secops]
+
+  - id: TAMPER-003
+    name: Agente re-registrado (reinstalação ou clonagem de identidade)
+    type: match
+    when: {type: agent_reenrolled}
+    severity: medium
+    playbooks: [notify_secops]
+
+  # ------------------------------------------------------------ dados pessoais / IA
+  - id: DATA-001
+    name: Dados pessoais em massa (CPF/CNPJ/cartão) em movimentação
+    type: match
+    when: {findings.summary.bulk_pii: {exists: true}}
+    severity: critical
+    summary: "Dados pessoais em massa via {{event.source}} ({{event.type}}) em {{event.host}}"
+    mitre: [T1530]
+    playbooks: [notify_secops, triage_host]
+
+  - id: DATA-002
+    name: Colagem/upload de dado sensível bloqueado em IA ou site de compartilhamento
+    type: match
+    when: {type: [paste_blocked, upload_blocked, submit_blocked, paste_blocked_app]}
+    severity: medium
+    severity_from_event: true
+    summary: "{{event.type}} em {{event.details.site}}{{event.details.target_app}}"
+    mitre: [T1567]
+    playbooks: [notify_secops]
+
+  - id: DATA-003
+    name: Chave privada/credencial de nuvem copiada
+    type: match
+    when: {type: clipboard_sensitive, severity: critical}
+    severity: high
+    suppress: 1800
+    playbooks: [notify_log]
+
+  # ------------------------------------------------------------ rede / dispositivos
+  - id: NET-001
+    name: Arquivo sensível aberto por processo com conexão externa
+    type: match
+    when: {type: sensitive_file_network}
+    severity: critical
+    summary: "{{event.details.name}} (pid {{event.details.pid}}) com {{event.details.files}} -> {{event.details.remotes}}"
+    mitre: [T1041]
+    playbooks: [notify_secops, triage_host]
+
+  - id: NET-002
+    name: Pico de tráfego de saída
+    type: match
+    when: {type: egress_spike}
+    severity: high
+    summary: "{{event.details.sent_mb_last_min}} MB enviados em 1 min por {{event.host}}"
+    mitre: [T1030]
+    playbooks: [notify_secops, triage_host]
+
+  # ------------------------------------------------------------ correlações
+  - id: CORR-001
+    name: Tentativas persistentes de exfiltração (3+ bloqueios em 10 min)
+    type: threshold
+    when: {action: blocked, source: {in: [shell, git, process, browser, clipboard]}}
+    group_by: host
+    window: 600
+    count: 3
+    severity: critical
+    suppress: 3600
+    mitre: [T1048]
+    playbooks: [notify_secops, contain_host_approval]
+
+  - id: CORR-002
+    name: Dado sensível copiado e seguido de tentativa de envio
+    type: sequence
+    steps:
+      - {type: clipboard_sensitive, severity: {gte: high}}
+      - {type: [command_warned, command_blocked, paste_blocked, upload_blocked, submit_blocked, paste_blocked_app, git_push_blocked]}
+    group_by: host
+    window: 900
+    severity: high
+    mitre: [T1115, T1048]
+    playbooks: [notify_secops]
+
+  - id: CORR-003
+    name: Mídia removível conectada após atividade sensível
+    type: sequence
+    steps:
+      - {severity: {gte: high}, type: {not: [heartbeat, removable_media_mounted]}}
+      - {type: removable_media_mounted}
+    group_by: host
+    window: 3600
+    severity: high
+    mitre: [T1052.001]
+    playbooks: [notify_secops]
+
+  # ------------------------------------------------------------ GitHub (integrations/github)
+  - id: GH-001
+    name: Repositório tornado público
+    type: match
+    when: {source: github, details.action: {regex: "^repo\\.access$"}, details.visibility: public}
+    severity: critical
+    group_by: details.repo
+    mitre: [T1567.001]
+    playbooks: [notify_secops]
+
+  - id: GH-002
+    name: Clonagem em massa de repositórios
+    type: threshold
+    when: {source: github, details.action: {in: [git.clone, repo.download_zip]}}
+    group_by: user
+    distinct: details.repo
+    window: 3600
+    count: 15
+    severity: high
+    mitre: [T1213.003]
+    playbooks: [notify_secops]
+
+  - id: GH-003
+    name: Bypass de push protection / secret scanning
+    type: match
+    when: {source: github, details.action: {regex: "secret_scanning.*(bypass|disable)|push_protection.*(bypass|disable)"}}
+    severity: high
+    playbooks: [notify_secops]
+
+  - id: GH-004
+    name: Fork ou transferência de repositório para fora da organização
+    type: match
+    when: {source: github, details.action: {in: [repo.transfer, repo.transfer_outgoing, private_repository_forking.enable]}}
+    severity: high
+    playbooks: [notify_secops]
+
+  # ------------------------------------------------------------ fontes externas (Wazuh/EDR)
+  - id: EXT-001
+    name: Alerta crítico de fonte externa
+    type: match
+    when: {ingest_source: wazuh, severity: {gte: high}}
+    severity_from_event: true
+    severity: high
+    playbooks: [notify_secops]

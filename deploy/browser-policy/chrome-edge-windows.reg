@@ -1,0 +1,33 @@
+Windows Registry Editor Version 5.00
+; Sentinela DLP — instalação forçada da extensão + configuração gerenciada (Chrome e Edge).
+; Substitua EXTENSION_ID e UPDATE_URL (Chrome Web Store privada ou CRX auto-hospedado).
+; Em produção prefira GPO (ADMX) ou Intune (Settings catalog) com os mesmos valores.
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome\ExtensionInstallForcelist]
+"1"="EXTENSION_ID;https://clients2.google.com/service/update2/crx"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome\3rdparty\extensions\EXTENSION_ID\policy]
+"server_url"="https://sentinela.suaempresa.local:8443"
+"ingest_token"="TOKEN_BROWSER"
+"fingerprint_key"="MESMA_CHAVE_DA_POLITICA"
+"mode"="enforce"
+"block_severity"="medium"
+
+; Impede contorno: sem modo anônimo (extensões não rodam lá por padrão) e sem ferramentas de dev em sites protegidos
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome]
+"IncognitoModeAvailability"=dword:00000001
+"DeveloperToolsAvailability"=dword:00000002
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallForcelist]
+"1"="EXTENSION_ID;https://clients2.google.com/service/update2/crx"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge\3rdparty\extensions\EXTENSION_ID\policy]
+"server_url"="https://sentinela.suaempresa.local:8443"
+"ingest_token"="TOKEN_BROWSER"
+"fingerprint_key"="MESMA_CHAVE_DA_POLITICA"
+"mode"="enforce"
+"block_severity"="medium"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge]
+"InPrivateModeAvailability"=dword:00000001
+"DeveloperToolsAvailability"=dword:00000002

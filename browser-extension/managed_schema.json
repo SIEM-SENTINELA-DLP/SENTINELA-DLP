@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "server_url": { "type": "string", "description": "URL do servidor Sentinela (ex.: https://sentinela.suaempresa.local:8443)" },
+    "ingest_token": { "type": "string", "description": "Token de ingestão 'browser' (server.yaml > auth.ingest_tokens.browser)" },
+    "fingerprint_key": { "type": "string", "description": "Mesma chave de fingerprint da política central" },
+    "mode": { "type": "string", "enum": ["enforce", "monitor"] },
+    "block_severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+    "block_source_code": { "type": "boolean" },
+    "protected_domains": { "type": "array", "items": { "type": "string" }, "description": "Substitui a lista padrão" },
+    "extra_protected_domains": { "type": "array", "items": { "type": "string" }, "description": "Soma à lista padrão" },
+    "blocked_upload_extensions": { "type": "array", "items": { "type": "string" } },
+    "custom_markers": { "type": "array", "items": { "type": "string" } },
+    "host_label": { "type": "string", "description": "Opcional: rótulo do dispositivo nos eventos" }
+  }
+}

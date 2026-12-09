@@ -1,0 +1,383 @@
+<title>Arquitetura do Sentinela DLP</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  /* Layout: folha técnica de uma coluna larga; diagramas em largura total, tabelas de referência abaixo. */
+  :root {
+    --bg: #f2f4f7; --panel: #ffffff; --fg: #17202b; --muted: #586577; --line: #c5cfda;
+    --accent: #1d5cc0; --block: #c3303b; --zone-a: #e6edf7; --zone-b: #e9f0ec;
+    --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+    --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #0f141b; --panel: #161e28; --fg: #e2e8ef; --muted: #95a3b4; --line: #2f3c4b;
+    --accent: #6ea2ff; --block: #ff6b72; --zone-a: #142033; --zone-b: #13221c; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #0f141b; --panel: #161e28; --fg: #e2e8ef; --muted: #95a3b4; --line: #2f3c4b;
+    --accent: #6ea2ff; --block: #ff6b72; --zone-a: #142033; --zone-b: #13221c; color-scheme: dark }
+
+  body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--f-body); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding-block: 40px 64px;
+          padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  header { display: grid; gap: 8px; margin-bottom: 28px; }
+  .eyebrow { font: 500 12px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  h1 { font: 700 clamp(28px, 4vw, 40px)/1.1 var(--f-display); margin: 0; text-wrap: balance; }
+  h2 { font: 600 22px/1.2 var(--f-display); margin: 0; text-wrap: balance; }
+  .lede { max-width: 68ch; color: var(--muted); margin: 0; }
+  section { display: grid; gap: 14px; margin-top: 44px; }
+  section > p { max-width: 70ch; margin: 0; }
+  figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .scroll { overflow-x: auto; }
+  .scroll svg { display: block; width: 100%; min-width: 920px; height: auto; }
+  figcaption { padding: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .sw { width: 26px; height: 0; border-top: 2px solid var(--muted); }
+  .sw.acc { border-color: var(--accent); }
+  .sw.blk { border-color: var(--block); }
+  .sw.zone { height: 12px; width: 18px; border: 1px solid var(--line); border-radius: 3px; background: var(--zone-a); }
+  .sw.zone.b { background: var(--zone-b); }
+
+  /* SVG */
+  .z-a { fill: var(--zone-a); stroke: var(--line); }
+  .z-b { fill: var(--zone-b); stroke: var(--line); }
+  .n { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
+  .chip { fill: var(--bg); stroke: var(--line); }
+  .note { fill: none; stroke: var(--muted); stroke-dasharray: 4 4; }
+  .t { fill: var(--fg); font: 600 13px var(--f-body); }
+  .s { fill: var(--muted); font: 400 10.5px var(--f-mono); }
+  .c { fill: var(--fg); font: 400 10.5px var(--f-mono); }
+  .zl { fill: var(--muted); font: 600 11px var(--f-mono); letter-spacing: .08em; }
+  .lbl { fill: var(--muted); font: 400 10.5px var(--f-mono); }
+  .lbl-a { fill: var(--accent); font: 500 10.5px var(--f-mono); }
+  .r { fill: var(--block); font: 500 10.5px var(--f-mono); }
+  .e { fill: none; stroke: var(--muted); stroke-width: 1.4; }
+  .e-a { fill: none; stroke: var(--accent); stroke-width: 1.8; }
+  .mk { fill: var(--muted); }
+  .mk-a { fill: var(--accent); }
+  .lane { stroke: var(--line); stroke-width: 2; }
+  .dot { fill: var(--accent); }
+  .dot-r { fill: var(--block); }
+  .dn { fill: var(--panel); font: 600 11px var(--f-mono); }
+
+  table { width: 100%; border-collapse: collapse; background: var(--panel); font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 11px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  td code, li code, p code { font: 13px var(--f-mono); background: var(--bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  .tbl { border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+  .tbl table { min-width: 760px; }
+  .gaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .gaps li { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--block); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+  .gaps b { display: block; margin-bottom: 4px; }
+  .gaps span { color: var(--muted); font-size: 14px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Sentinela DLP · v1.0 · mapa de arquitetura</div>
+    <h1>Arquitetura do Sentinela DLP</h1>
+    <p class="lede">Como os controles na estação, o servidor central e as integrações se conectam: onde a decisão de bloqueio acontece, o que atravessa a rede e como a resposta volta para a máquina.</p>
+  </header>
+
+  <section>
+    <h2>Mapa do sistema</h2>
+    <figure>
+      <div class="scroll">
+      <svg viewBox="0 0 1200 780" role="img" aria-label="A estação decide e bloqueia localmente, grava eventos num spool e o agente envia ao servidor; o servidor correlaciona, executa playbooks e devolve política e comandos como lockdown.">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0 L10 5 L0 10 z"/></marker>
+          <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-a" d="M0 0 L10 5 L0 10 z"/></marker>
+        </defs>
+
+        <!-- zonas -->
+        <rect class="z-a" x="20" y="20" width="440" height="740" rx="12"/>
+        <rect class="z-b" x="560" y="20" width="620" height="740" rx="12"/>
+        <text class="zl" x="40" y="48">ESTAÇÃO · LINUX / WINDOWS / MACOS</text>
+        <text class="zl" x="580" y="48">SERVIDOR CENTRAL · DOCKER</text>
+        <text class="zl" x="510" y="44" text-anchor="middle">HTTPS</text>
+        <text class="lbl" x="510" y="58" text-anchor="middle">token/host</text>
+
+        <!-- ===== Estação ===== -->
+        <rect class="n" x="40" y="70" width="400" height="56" rx="6"/>
+        <text class="t" x="56" y="93">Extensão Chrome / Edge</text>
+        <text class="r" x="428" y="93" text-anchor="end">bloqueia no site</text>
+        <text class="s" x="56" y="112">colar · arrastar · upload · Enter · Enviar</text>
+
+        <rect class="n" x="40" y="160" width="120" height="44" rx="6"/>
+        <text class="t" x="100" y="178" text-anchor="middle">Terminal</text>
+        <text class="s" x="100" y="194" text-anchor="middle">bash · zsh · pwsh</text>
+        <rect class="n" x="175" y="160" width="120" height="44" rx="6"/>
+        <text class="t" x="235" y="178" text-anchor="middle">git</text>
+        <text class="s" x="235" y="194" text-anchor="middle">commit · push</text>
+        <rect class="n" x="310" y="160" width="130" height="44" rx="6"/>
+        <text class="t" x="375" y="178" text-anchor="middle">Apps desktop</text>
+        <text class="s" x="375" y="194" text-anchor="middle">Ctrl+C / colar</text>
+
+        <line class="e" x1="100" y1="204" x2="100" y2="238" marker-end="url(#ar)"/>
+        <text class="lbl" x="106" y="225">Enter</text>
+        <line class="e" x1="235" y1="204" x2="235" y2="238" marker-end="url(#ar)"/>
+        <text class="lbl" x="241" y="225">pre-push</text>
+        <line class="e" x1="375" y1="204" x2="375" y2="238" marker-end="url(#ar)"/>
+        <text class="lbl" x="381" y="225">lê 0,8 s</text>
+
+        <rect class="n" x="40" y="240" width="255" height="64" rx="6"/>
+        <text class="t" x="56" y="261">CLI sentinela</text>
+        <text class="s" x="56" y="278">check-command · git-hook</text>
+        <text class="r" x="56" y="295">exit 1 → não executa</text>
+        <rect class="n" x="310" y="240" width="130" height="64" rx="6"/>
+        <text class="t" x="322" y="261">Agente (usuário)</text>
+        <text class="s" x="322" y="278">clipboard</text>
+        <text class="r" x="322" y="295">limpa se IA em foco</text>
+
+        <line class="e" x1="167" y1="304" x2="167" y2="348" marker-end="url(#ar)"/>
+        <text class="lbl" x="173" y="331">grava evento</text>
+        <line class="e" x1="375" y1="304" x2="375" y2="348" marker-end="url(#ar)"/>
+        <text class="lbl" x="381" y="331">grava</text>
+
+        <rect class="n" x="40" y="350" width="400" height="44" rx="6"/>
+        <text class="t" x="56" y="368">Spool local</text>
+        <text class="s" x="56" y="385">1 arquivo JSON por evento · funciona offline</text>
+
+        <line class="e" x1="240" y1="394" x2="240" y2="438" marker-end="url(#ar)"/>
+        <text class="lbl" x="246" y="421">lê a cada 2 s</text>
+
+        <rect class="n" x="40" y="440" width="400" height="170" rx="6"/>
+        <text class="t" x="56" y="464">Agente (serviço root)</text>
+        <rect class="chip" x="56" y="478" width="180" height="30" rx="4"/>
+        <text class="c" x="66" y="497">processos novos · 0,5 s</text>
+        <rect class="chip" x="246" y="478" width="180" height="30" rx="4"/>
+        <text class="c" x="256" y="497">rede · USB · egress</text>
+        <rect class="chip" x="56" y="516" width="180" height="30" rx="4"/>
+        <text class="c" x="66" y="535">integridade + heartbeat</text>
+        <rect class="chip" x="246" y="516" width="180" height="30" rx="4"/>
+        <text class="c" x="256" y="535">política em cache</text>
+        <rect class="chip" x="56" y="554" width="180" height="30" rx="4"/>
+        <text class="c" x="66" y="573">envio do spool</text>
+        <rect class="chip" x="246" y="554" width="180" height="30" rx="4"/>
+        <text class="c" x="256" y="573">comandos remotos</text>
+        <text class="r" x="56" y="600">encerra processo que o analisador bloquearia</text>
+
+        <rect class="note" x="40" y="650" width="400" height="90" rx="6"/>
+        <text class="t" x="56" y="674">Segredos e PII encontrados</text>
+        <text class="s" x="56" y="694">prévia mascarada   ghp_************89 (len=40)</text>
+        <text class="s" x="56" y="711">+ fingerprint HMAC-SHA256 (16 hex)</text>
+        <text class="r" x="56" y="728">o valor bruto não sai da estação</text>
+
+        <!-- ===== cruzando a rede ===== -->
+        <polyline class="e-a" points="440,98 520,98 520,176 578,176" marker-end="url(#ara)"/>
+        <text class="lbl-a" x="480" y="90" text-anchor="middle">navegador</text>
+        <polyline class="e-a" points="440,500 490,500 490,200 578,200" marker-end="url(#ara)"/>
+        <text class="lbl-a" transform="translate(505 350) rotate(-90)" text-anchor="middle">eventos em lote · 2 s</text>
+        <polyline class="e-a" points="580,358 510,358 510,530 442,530" marker-end="url(#ara)"/>
+        <text class="lbl-a" transform="translate(525 444) rotate(-90)" text-anchor="middle">política · 5 min</text>
+        <polyline class="e-a" points="580,548 530,548 530,570 442,570" marker-end="url(#ara)"/>
+        <text class="lbl-a" x="487" y="588" text-anchor="middle">comandos · 5 s</text>
+
+        <!-- ===== Servidor ===== -->
+        <rect class="n" x="580" y="70" width="105" height="44" rx="6"/>
+        <text class="t" x="632" y="88" text-anchor="middle">GitHub</text>
+        <text class="s" x="632" y="104" text-anchor="middle">audit log</text>
+        <rect class="n" x="695" y="70" width="105" height="44" rx="6"/>
+        <text class="t" x="747" y="88" text-anchor="middle">Wazuh</text>
+        <text class="s" x="747" y="104" text-anchor="middle">nível ≥ 10</text>
+        <line class="e" x1="632" y1="114" x2="632" y2="158" marker-end="url(#ar)"/>
+        <line class="e" x1="747" y1="114" x2="747" y2="158" marker-end="url(#ar)"/>
+
+        <rect class="n" x="580" y="160" width="220" height="56" rx="6"/>
+        <text class="t" x="596" y="183">Ingestão</text>
+        <text class="s" x="596" y="202">POST /events · dedup</text>
+
+        <rect class="n" x="580" y="250" width="220" height="48" rx="6"/>
+        <text class="t" x="596" y="270">Monitor de heartbeat</text>
+        <text class="s" x="596" y="287">&gt; 5 min sem sinal</text>
+        <line class="e" x1="690" y1="250" x2="690" y2="218" marker-end="url(#ar)"/>
+        <text class="lbl" x="697" y="239">agent_silent</text>
+
+        <rect class="n" x="580" y="330" width="220" height="56" rx="6"/>
+        <text class="t" x="596" y="353">Política central</text>
+        <text class="s" x="596" y="372">GET /policy · lockdown</text>
+
+        <rect class="n" x="580" y="520" width="220" height="56" rx="6"/>
+        <text class="t" x="596" y="543">Fila de comandos</text>
+        <text class="s" x="596" y="562">GET /commands · ack</text>
+
+        <rect class="n" x="860" y="160" width="300" height="56" rx="6"/>
+        <text class="t" x="876" y="183">SQLite</text>
+        <text class="s" x="876" y="202">eventos · alertas · hosts · auditoria</text>
+        <line class="e" x1="800" y1="182" x2="858" y2="182" marker-end="url(#ar)"/>
+        <text class="lbl" x="829" y="175" text-anchor="middle">grava</text>
+
+        <rect class="n" x="860" y="260" width="300" height="64" rx="6"/>
+        <text class="t" x="876" y="284">Motor de regras</text>
+        <text class="s" x="876" y="303">match · limiar · sequência · 23 regras</text>
+        <line class="e" x1="1010" y1="216" x2="1010" y2="258" marker-end="url(#ar)"/>
+        <text class="lbl" x="1016" y="242">janela de tempo</text>
+        <polyline class="e" points="800,204 830,204 830,292 858,292" marker-end="url(#ar)"/>
+        <text class="lbl" x="836" y="252">avalia</text>
+
+        <rect class="n" x="860" y="380" width="300" height="64" rx="6"/>
+        <text class="t" x="876" y="404">Playbooks</text>
+        <text class="s" x="876" y="423">notify · agent_command · http · aprovação</text>
+        <line class="e" x1="1010" y1="324" x2="1010" y2="378" marker-end="url(#ar)"/>
+        <text class="lbl" x="1016" y="355">alerta novo</text>
+
+        <rect class="n" x="860" y="500" width="140" height="56" rx="6"/>
+        <text class="t" x="930" y="523" text-anchor="middle">Notificações</text>
+        <text class="s" x="930" y="541" text-anchor="middle">Slack · Teams · e-mail</text>
+        <rect class="n" x="1020" y="500" width="140" height="56" rx="6"/>
+        <text class="t" x="1090" y="523" text-anchor="middle">SIEM</text>
+        <text class="s" x="1090" y="541" text-anchor="middle">alerts.jsonl · CEF</text>
+        <line class="e" x1="930" y1="444" x2="930" y2="498" marker-end="url(#ar)"/>
+        <text class="lbl" x="936" y="475">notify</text>
+        <line class="e" x1="1090" y1="444" x2="1090" y2="498" marker-end="url(#ar)"/>
+        <text class="lbl" x="1096" y="475">registra</text>
+
+        <polyline class="e" points="860,420 830,420 830,548 802,548" marker-end="url(#ar)"/>
+        <text class="lbl" transform="translate(846 484) rotate(-90)" text-anchor="middle">agent_command</text>
+
+        <rect class="n" x="580" y="640" width="580" height="56" rx="6"/>
+        <text class="t" x="596" y="663">Console web</text>
+        <text class="s" x="596" y="682">alertas · hosts · eventos · auditoria</text>
+        <line class="e" x1="690" y1="640" x2="690" y2="578" marker-end="url(#ar)"/>
+        <text class="lbl" x="697" y="614">lockdown manual</text>
+        <line class="e" x1="1010" y1="640" x2="1010" y2="446" marker-end="url(#ar)"/>
+        <text class="lbl" transform="translate(1004 590) rotate(-90)" text-anchor="middle">aprova passo</text>
+      </svg>
+      </div>
+      <div class="legend">
+        <span><i class="sw acc"></i>atravessa a rede (HTTPS, token por host)</span>
+        <span><i class="sw"></i>fluxo interno</span>
+        <span><i class="sw blk"></i>texto vermelho: ponto onde a ação é bloqueada</span>
+        <span><i class="sw zone"></i>estação</span>
+        <span><i class="sw zone b"></i>servidor</span>
+      </div>
+      <figcaption>Todo bloqueio é decidido na estação, sem esperar o servidor. O servidor recebe os eventos depois, correlaciona e devolve política e comandos. A extensão tem fila própria e fala direto com a ingestão.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Caminho de uma tentativa bloqueada</h2>
+    <p>Exemplo real do teste ponta a ponta: terceira tentativa de copiar o código para um servidor pessoal em dez minutos. Os tempos são os intervalos configurados por padrão.</p>
+    <figure>
+      <div class="scroll">
+      <svg viewBox="0 0 1200 300" role="img" aria-label="Linha do tempo: o comando é bloqueado na estação em cerca de 100 ms; o evento chega ao servidor em até 2 s; a regra de correlação gera alerta e playbook; após aprovação, o lockdown chega à estação em até 5 s.">
+        <defs>
+          <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0 0 L10 5 L0 10 z"/></marker>
+          <marker id="ar2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-a" d="M0 0 L10 5 L0 10 z"/></marker>
+        </defs>
+        <text class="zl" x="20" y="114">ESTAÇÃO</text>
+        <text class="zl" x="20" y="204">SERVIDOR</text>
+        <line class="lane" x1="96" y1="110" x2="1170" y2="110"/>
+        <line class="lane" x1="96" y1="200" x2="1170" y2="200"/>
+
+        <line class="e" x1="122" y1="110" x2="236" y2="110" marker-end="url(#ar2)"/>
+        <line class="e" x1="262" y1="110" x2="376" y2="110" marker-end="url(#ar2)"/>
+        <line class="e-a" x1="400" y1="118" x2="519" y2="192" marker-end="url(#ar2a)"/>
+        <text class="lbl-a" x="472" y="148">envio ≤ 2 s</text>
+        <line class="e" x1="542" y1="200" x2="656" y2="200" marker-end="url(#ar2)"/>
+        <line class="e" x1="682" y1="200" x2="796" y2="200" marker-end="url(#ar2)"/>
+        <line class="e" x1="822" y1="200" x2="936" y2="200" marker-end="url(#ar2)"/>
+        <line class="e-a" x1="960" y1="192" x2="1079" y2="118" marker-end="url(#ar2a)"/>
+        <text class="lbl-a" x="1030" y="170">poll ≤ 5 s</text>
+
+        <!-- estação: rótulos acima -->
+        <circle class="dot" cx="110" cy="110" r="11"/><text class="dn" x="110" y="114" text-anchor="middle">1</text>
+        <text class="t" x="110" y="58" text-anchor="middle">scp -r src vps:</text>
+        <text class="s" x="110" y="74" text-anchor="middle">usuário digita</text>
+        <text class="lbl" x="110" y="90" text-anchor="middle">t = 0</text>
+
+        <circle class="dot-r" cx="250" cy="110" r="11"/><text class="dn" x="250" y="114" text-anchor="middle">2</text>
+        <text class="t" x="250" y="58" text-anchor="middle">score 80 ≥ 70</text>
+        <text class="r" x="250" y="74" text-anchor="middle">comando bloqueado</text>
+        <text class="lbl" x="250" y="90" text-anchor="middle">~100 ms</text>
+
+        <circle class="dot" cx="390" cy="110" r="11"/><text class="dn" x="390" y="114" text-anchor="middle">3</text>
+        <text class="t" x="390" y="58" text-anchor="middle">evento no spool</text>
+        <text class="s" x="390" y="74" text-anchor="middle">comando + motivos</text>
+        <text class="lbl" x="390" y="90" text-anchor="middle">JSON local</text>
+
+        <circle class="dot-r" cx="1090" cy="110" r="11"/><text class="dn" x="1090" y="114" text-anchor="middle">8</text>
+        <text class="t" x="1090" y="58" text-anchor="middle">lockdown.json</text>
+        <text class="r" x="1090" y="74" text-anchor="middle">transferências suspensas</text>
+        <text class="lbl" x="1090" y="90" text-anchor="middle">+ ≤ 5 s</text>
+
+        <!-- servidor: rótulos abaixo -->
+        <circle class="dot" cx="530" cy="200" r="11"/><text class="dn" x="530" y="204" text-anchor="middle">4</text>
+        <text class="t" x="530" y="234" text-anchor="middle">lote recebido</text>
+        <text class="s" x="530" y="250" text-anchor="middle">host vem do token</text>
+        <text class="lbl" x="530" y="266" text-anchor="middle">≤ 2 s</text>
+
+        <circle class="dot" cx="670" cy="200" r="11"/><text class="dn" x="670" y="204" text-anchor="middle">5</text>
+        <text class="t" x="670" y="234" text-anchor="middle">CORR-001</text>
+        <text class="s" x="670" y="250" text-anchor="middle">3º bloqueio / 10 min</text>
+        <text class="lbl" x="670" y="266" text-anchor="middle">alerta crítico</text>
+
+        <circle class="dot" cx="810" cy="200" r="11"/><text class="dn" x="810" y="204" text-anchor="middle">6</text>
+        <text class="t" x="810" y="234" text-anchor="middle">playbook</text>
+        <text class="s" x="810" y="250" text-anchor="middle">Slack + triagem</text>
+        <text class="lbl" x="810" y="266" text-anchor="middle">lockdown pendente</text>
+
+        <circle class="dot" cx="950" cy="200" r="11"/><text class="dn" x="950" y="204" text-anchor="middle">7</text>
+        <text class="t" x="950" y="234" text-anchor="middle">analista aprova</text>
+        <text class="s" x="950" y="250" text-anchor="middle">comando na fila</text>
+        <text class="lbl" x="950" y="266" text-anchor="middle">manual</text>
+      </svg>
+      </div>
+      <figcaption>O usuário vê o bloqueio no passo 2, antes de qualquer contato com o servidor. Os passos 4 a 8 são detecção e resposta: transformam tentativas repetidas em contenção da máquina.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Camadas de defesa</h2>
+    <p>Cada camada tem um desvio conhecido. A camada seguinte existe para pegar esse desvio.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Camada</th><th>Onde roda</th><th>Impede</th><th>Desvio conhecido</th><th>Quem pega o desvio</th></tr></thead>
+        <tbody>
+          <tr><td>Hook de shell</td><td>bash, zsh, PowerShell</td><td>comando digitado</td><td><code>sh script.sh</code>, cmd.exe, remover o trap</td><td>Watcher de processos</td></tr>
+          <tr><td>Watcher de processos</td><td>serviço root</td><td>scripts, cron, IDE</td><td>processo com menos de 0,5 s</td><td>auditd + Wazuh (telemetria)</td></tr>
+          <tr><td>Hook git</td><td>pre-push, pre-commit</td><td>push não aprovado, segredo, <code>.env</code></td><td><code>--no-verify</code>, husky</td><td>Shell bloqueia <code>--no-verify</code>; push protection no GitHub; regra GIT-003</td></tr>
+          <tr><td>Extensão</td><td>Chrome, Edge</td><td>colar e upload em IA</td><td>outro navegador, aba anônima</td><td>Política do navegador; agente de clipboard</td></tr>
+          <tr><td>GitHub e proxy</td><td>fora da estação</td><td>repo público, segredo no push, destino de exfiltração</td><td>não depende da estação</td><td>Encaminhador do audit log</td></tr>
+          <tr><td>Detecção de adulteração</td><td>servidor</td><td>agente parado, hooks removidos</td><td>administrador local</td><td>Remover admin local (pré-requisito)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Componentes no código</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Componente</th><th>Caminho</th><th>Papel</th></tr></thead>
+        <tbody>
+          <tr><td>Detectores</td><td><code>sentinela/detectors.py</code></td><td>CPF e CNPJ (inclusive alfanumérico) com dígito verificador, cartões, mais de 20 tipos de segredo, código-fonte</td></tr>
+          <tr><td>Analisador de comandos</td><td><code>sentinela/commands.py</code></td><td>Pontua risco: ferramenta, arquivo sensível, destino, ofuscação, bypass</td></tr>
+          <tr><td>Scanner de git</td><td><code>sentinela/gitscan.py</code></td><td>Allowlist de remotes e varredura das linhas novas do push</td></tr>
+          <tr><td>Política e spool</td><td><code>sentinela/policy.py</code></td><td>Padrões ← local ← central ← lockdown; grava eventos offline</td></tr>
+          <tr><td>CLI</td><td><code>sentinela/cli.py</code></td><td>Ponto de entrada dos hooks; <code>scan</code> para CI</td></tr>
+          <tr><td>Agente</td><td><code>sentinela/agent/</code></td><td>Envio, registro, comandos remotos, clipboard, processos, rede, USB</td></tr>
+          <tr><td>Servidor</td><td><code>sentinela/server/</code></td><td>API, SQLite, regras, playbooks, notificações, console</td></tr>
+          <tr><td>Hooks</td><td><code>hooks/git</code>, <code>hooks/shell</code></td><td>pre-push, pre-commit, encadeamento; bash, zsh, PowerShell</td></tr>
+          <tr><td>Extensão</td><td><code>browser-extension/</code></td><td>MV3, detectores portados para JS com o mesmo fingerprint</td></tr>
+          <tr><td>Regras e playbooks</td><td><code>config/rules.yaml</code>, <code>config/playbooks.yaml</code></td><td>23 regras; contenção com ou sem aprovação</td></tr>
+          <tr><td>Integrações</td><td><code>integrations/</code></td><td>GitHub, Wazuh (ida e volta), auditd, Squid</td></tr>
+          <tr><td>Implantação</td><td><code>deploy/</code></td><td>Docker, instaladores Linux e Windows, systemd, políticas de navegador</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Pontos de atenção</h2>
+    <ul class="gaps">
+      <li><b>Spool apagável offline</b><span>O usuário pode apagar os próprios eventos antes de reconectar. O bloqueio continua valendo; perde-se a evidência. Correção proposta: o serviço root move o spool para uma fila protegida a cada 2 s.</span></li>
+      <li><b>Comandos não chegam offline</b><span>Lockdown e triagem esperam a máquina reconectar. Um lockdown já ativo persiste.</span></li>
+      <li><b>Agente silencioso é ambíguo</b><span>Notebook fora da rede e agente removido geram o mesmo alerta TAMPER-002.</span></li>
+      <li><b>Texto do comando vai inteiro</b><span>Eventos de comando bloqueado levam a linha digitada. Se ela tiver um token, ele chega ao servidor. Correção proposta: mascarar os achados no texto antes de gravar o evento.</span></li>
+      <li><b>Administrador local</b><span>Com admin, qualquer agente pode ser removido. A detecção funciona, a prevenção não.</span></li>
+    </ul>
+  </section>
+</div>

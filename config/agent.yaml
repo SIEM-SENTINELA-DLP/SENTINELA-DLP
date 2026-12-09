@@ -1,0 +1,15 @@
+# Configuração local do agente (/etc/sentinela/agent.yaml ou C:\ProgramData\Sentinela\agent.yaml)
+server:
+  url: https://sentinela.suaempresa.local:8443
+  enroll_token: "COLOQUE_O_ENROLL_TOKEN"   # o agente troca por um token próprio no primeiro contato
+  verify_tls: true
+  ca_file: null                           # CA interna, se houver
+  poll_interval: 5                        # comandos remotos (lockdown, triage...)
+  policy_refresh: 300
+  heartbeat_interval: 60
+
+# Diretórios auditados (1x/hora) para repositórios com core.hooksPath local que ignora o hook global
+repo_audit_roots: ["~"]
+
+# Política local mínima; a política central do servidor tem prioridade.
+policy: {}

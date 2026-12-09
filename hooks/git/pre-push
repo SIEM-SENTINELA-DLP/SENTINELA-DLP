@@ -1,0 +1,27 @@
+#!/bin/sh
+# Sentinela DLP — hook global de pre-push (instalado via `git config --system core.hooksPath`).
+# Varre os commits que vão sair da máquina e valida o remote contra a allowlist.
+# Política fail-closed: sem o agente, o push é bloqueado (ajuste FAIL_OPEN no instalador).
+
+SENTINELA_BIN="@SENTINELA_BIN@"
+FAIL_OPEN="@FAIL_OPEN@"
+case "$SENTINELA_BIN" in @*) SENTINELA_BIN="$(command -v sentinela 2>/dev/null)";; esac
+case "$FAIL_OPEN" in @*) FAIL_OPEN=0;; esac
+
+input=$(cat)
+
+if [ -n "$SENTINELA_BIN" ] && [ -x "$SENTINELA_BIN" ]; then
+    printf '%s\n' "$input" | "$SENTINELA_BIN" git-hook pre-push "$1" "$2" || exit 1
+elif [ "$FAIL_OPEN" != "1" ]; then
+    echo "[sentinela] agente DLP não encontrado — push bloqueado por política (fale com a Segurança)." >&2
+    exit 1
+fi
+
+# Encadeia o hook local do repositório, se existir
+hook_dir="$(git rev-parse --git-common-dir 2>/dev/null)/hooks"
+self_dir="$(cd "$(dirname "$0")" && pwd -P)"
+[ "$(cd "$hook_dir" 2>/dev/null && pwd -P)" = "$self_dir" ] && hook_dir=""
+if [ -n "$hook_dir" ] && [ -x "$hook_dir/pre-push" ]; then
+    printf '%s\n' "$input" | "$hook_dir/pre-push" "$@" || exit $?
+fi
+exit 0

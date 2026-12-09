@@ -1,0 +1,16 @@
+[Unit]
+Description=Sentinela DLP agent (system: processos, rede, comandos remotos)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/opt/sentinela/.venv/bin/sentinela agent --role system
+Environment=SENTINELA_HOME=/var/lib/sentinela SENTINELA_CONFIG=/etc/sentinela/agent.yaml
+Restart=always
+RestartSec=5
+Nice=5
+# Não pode ser parado por usuários comuns; remoção do serviço gera alerta TAMPER-002 (agente silencioso)
+
+[Install]
+WantedBy=multi-user.target

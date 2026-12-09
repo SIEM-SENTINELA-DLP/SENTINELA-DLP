@@ -1,0 +1,10 @@
+#!/bin/sh
+# Sentinela DLP — encadeia o hook local do repositório (core.hooksPath global substitui .git/hooks).
+hook_dir="$(git rev-parse --git-common-dir 2>/dev/null)/hooks"
+self_dir="$(cd "$(dirname "$0")" && pwd -P)"
+[ "$(cd "$hook_dir" 2>/dev/null && pwd -P)" = "$self_dir" ] && hook_dir=""
+name="$(basename "$0")"
+if [ -n "$hook_dir" ] && [ -x "$hook_dir/$name" ]; then
+    exec "$hook_dir/$name" "$@"
+fi
+exit 0

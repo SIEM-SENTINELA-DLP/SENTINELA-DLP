@@ -1,0 +1,16 @@
+#!/bin/sh
+# Sentinela DLP — hook global de pre-commit: impede que segredos entrem no histórico.
+SENTINELA_BIN="@SENTINELA_BIN@"
+case "$SENTINELA_BIN" in @*) SENTINELA_BIN="$(command -v sentinela 2>/dev/null)";; esac
+
+if [ -n "$SENTINELA_BIN" ] && [ -x "$SENTINELA_BIN" ]; then
+    "$SENTINELA_BIN" git-hook pre-commit || exit 1
+fi
+
+hook_dir="$(git rev-parse --git-common-dir 2>/dev/null)/hooks"
+self_dir="$(cd "$(dirname "$0")" && pwd -P)"
+[ "$(cd "$hook_dir" 2>/dev/null && pwd -P)" = "$self_dir" ] && hook_dir=""
+if [ -n "$hook_dir" ] && [ -x "$hook_dir/pre-commit" ]; then
+    "$hook_dir/pre-commit" "$@" || exit $?
+fi
+exit 0

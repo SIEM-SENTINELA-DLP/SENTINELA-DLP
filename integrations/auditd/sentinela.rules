@@ -1,0 +1,22 @@
+## Sentinela DLP — regras auditd (camada de telemetria resistente a bypass do shell).
+## Instale em /etc/audit/rules.d/sentinela.rules e rode: augenrules --load
+## O instalador do agente acrescenta regras por usuário para ~/.ssh, ~/.aws etc. (dir= não aceita curinga).
+
+# Execução de ferramentas de transferência/túnel (ajuste caminhos à sua distro)
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/curl -k sentinela_transfer
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/wget -k sentinela_transfer
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/scp -k sentinela_transfer
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/sftp -k sentinela_transfer
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/rsync -k sentinela_transfer
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/nc.openbsd -k sentinela_transfer
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/ncat -k sentinela_transfer
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/socat -k sentinela_transfer
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/rclone -k sentinela_transfer
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/gh -k sentinela_transfer
+
+# Adulteração dos controles
+-w /opt/sentinela/ -p wa -k sentinela_tamper
+-w /etc/sentinela/ -p wa -k sentinela_tamper
+-w /etc/gitconfig -p wa -k sentinela_tamper
+-w /etc/profile.d/sentinela.sh -p wa -k sentinela_tamper
+-w /etc/systemd/system/sentinela-agent.service -p wa -k sentinela_tamper

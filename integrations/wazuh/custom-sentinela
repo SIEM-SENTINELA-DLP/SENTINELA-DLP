@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+# Integração Wazuh -> Sentinela. Instale em /var/ossec/integrations/custom-sentinela (root:wazuh, 750).
+# O integratord chama: custom-sentinela <arquivo_alerta> <api_key> <hook_url>
+import json
+import sys
+import urllib.request
+
+alert = json.load(open(sys.argv[1]))
+api_key, url = sys.argv[2], sys.argv[3].rstrip("/")
+lvl = int(alert.get("rule", {}).get("level", 0))
+sev = "critical" if lvl >= 13 else "high" if lvl >= 10 else "medium" if lvl >= 7 else "low"
+event = {
+    "id": f"wazuh-{alert.get('id', '')}-{alert.get('agent', {}).get('id', '')}"[:64],
+    "ts": __import__("time").time(),
+    "host": alert.get("agent", {}).get("name", ""),
+    "user": (alert.get("data", {}) or {}).get("dstuser", ""),
+    "source": "wazuh", "type": "wazuh_alert", "severity": sev, "action": "detected",
+    "details": {"rule_id": alert.get("rule", {}).get("id"), "description": alert.get("rule", {}).get("description"),
+                "level": lvl, "groups": alert.get("rule", {}).get("groups", []),
+                "mitre": alert.get("rule", {}).get("mitre", {}).get("id", [])},
+    "findings": {},
+}
+req = urllib.request.Request(url + "/api/v1/events", data=json.dumps({"events": [event]}).encode(), method="POST",
+                             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"})
+urllib.request.urlopen(req, timeout=10).read()

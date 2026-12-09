@@ -1,0 +1,27 @@
+<!-- No /var/ossec/etc/ossec.conf do agente Wazuh instalado no servidor Sentinela -->
+<localfile>
+  <log_format>json</log_format>
+  <location>/data/logs/alerts.jsonl</location>
+  <label key="@source">sentinela-dlp</label>
+</localfile>
+
+<!-- No ossec.conf do MANAGER: encaminha alertas Wazuh nível>=10 para o Sentinela (correlação EXT-001) -->
+<integration>
+  <name>custom-sentinela</name>
+  <hook_url>https://sentinela.suaempresa.local:8443</hook_url>
+  <api_key>TOKEN_DE_INGESTAO_WAZUH</api_key>
+  <level>10</level>
+  <alert_format>json</alert_format>
+</integration>
+
+<!-- Active response: lockdown via Sentinela quando uma regra Wazuh crítica disparar -->
+<command>
+  <name>sentinela-lockdown</name>
+  <executable>sentinela-lockdown.sh</executable>
+  <timeout_allowed>no</timeout_allowed>
+</command>
+<active-response>
+  <command>sentinela-lockdown</command>
+  <location>server</location>
+  <rules_id>100703</rules_id>   <!-- ajuste: regras que justificam contenção automática -->
+</active-response>

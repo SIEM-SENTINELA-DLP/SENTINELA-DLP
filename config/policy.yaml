@@ -1,0 +1,53 @@
+# Política central distribuída aos agentes (sobrepõe os defaults de sentinela/policy.py).
+policy:
+  mode: enforce                 # comece com "monitor" por 1-2 semanas para calibrar, depois "enforce"
+  fingerprint_key: ${SENTINELA_FINGERPRINT_KEY:-troque-esta-chave}
+
+  # Repositórios para onde é permitido dar push (host/org/repo, glob)
+  allowed_git_remotes:
+    - github.com/sua-org/*
+    # - gitlab.suaempresa.com.br/*
+    # - dev.azure.com/suaempresa/*
+
+  # Destinos internos/aprovados (sufixo de domínio). IPs privados já são internos.
+  allowed_domains:
+    - suaempresa.com.br
+    - suaempresa.local
+  allowed_buckets:
+    - s3://suaempresa-*
+    - gs://suaempresa-*
+
+  command:
+    warn_score: 40
+    block_score: 70
+
+  git:
+    block_unapproved_remote: true
+    block_secrets: true
+    block_sensitive_files: true
+    block_severity: high
+
+  clipboard:
+    enabled: true
+    action_by_severity: {critical: clear, high: alert, medium: alert}
+    blocked_apps_min_severity: medium
+
+  browser:
+    block_severity: medium
+    block_source_code: true
+
+  detectors:
+    # Marcadores que identificam material interno (regex, case-insensitive)
+    custom_markers:
+      - "CONFIDENCIAL|USO INTERNO|RESTRITO"
+      # - "@suaempresa\\.com\\.br"
+      # - "br\\.com\\.suaempresa\\."
+    bulk_pii_threshold: 5
+    source_code_min_lines: 15
+
+# Exceções por host (glob no hostname). Ex.: time de infraestrutura pode usar rsync para servidores próprios.
+host_overrides:
+  "infra-*":
+    allowed_domains: [suaempresa.com.br, suaempresa.local, backup.parceiro.com.br]
+  # "build-*":
+  #   mode: monitor

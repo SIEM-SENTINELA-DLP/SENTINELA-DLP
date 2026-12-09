@@ -1,0 +1,64 @@
+# Playbooks de resposta. Ações: notify | agent_command | http
+# Passos com require_approval: true ficam pendentes até um analista aprovar no console.
+playbooks:
+  notify_log:
+    description: Apenas registra em alerts.jsonl (SIEM)
+    steps:
+      - action: notify
+        channels: [log]
+
+  notify_secops:
+    description: Notifica o time de segurança
+    steps:
+      - action: notify
+        channels: [log, slack, teams, email, webhook, syslog]
+
+  triage_host:
+    description: Coleta snapshot (conexões externas, integridade) do host
+    steps:
+      - action: agent_command
+        command: triage
+
+  contain_host:
+    description: Contenção — lockdown (bloqueia push/transferências, limpa clipboard sensível)
+    steps:
+      - action: agent_command
+        command: lockdown
+        args: {reason: "{{alert.rule_name}} (alerta #{{alert.id}})"}
+        min_severity: critical
+        require_approval: false        # mude para true se quiser aprovação humana antes da contenção
+      - action: agent_command
+        command: triage
+      - action: notify
+        channels: [log, slack, teams, email]
+
+  contain_host_approval:
+    description: Contenção com aprovação humana (analista aprova no console)
+    steps:
+      - action: agent_command
+        command: triage
+      - action: agent_command
+        command: lockdown
+        args: {reason: "{{alert.rule_name}} (alerta #{{alert.id}})"}
+        require_approval: true
+
+  disable_user_idp:
+    description: Exemplo — revoga sessões do usuário no IdP (Entra ID/Okta) via automação própria
+    steps:
+      - action: http
+        enabled: false
+        require_approval: true
+        method: POST
+        url: https://automacao.suaempresa.com.br/idp/revoke-sessions
+        headers: {Authorization: "Bearer ${IDP_AUTOMATION_TOKEN}"}
+        body: {user: "{{alert.user}}", host: "{{alert.host}}", reason: "Sentinela alerta #{{alert.id}}: {{alert.rule_name}}"}
+
+  open_ticket:
+    description: Exemplo — abre chamado no ITSM (Jira/ServiceNow/GLPI)
+    steps:
+      - action: http
+        enabled: false
+        method: POST
+        url: https://itsm.suaempresa.com.br/api/incidents
+        headers: {Authorization: "Bearer ${ITSM_TOKEN}"}
+        body: {title: "[DLP] {{alert.rule_name}}", severity: "{{alert.severity}}", host: "{{alert.host}}", description: "{{alert.summary}}"}

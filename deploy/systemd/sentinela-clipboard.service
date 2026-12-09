@@ -1,0 +1,14 @@
+# Unidade de USUÁRIO (instalada em /etc/systemd/user/, habilitada para todos com --global)
+[Unit]
+Description=Sentinela DLP — proteção de área de transferência
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/opt/sentinela/.venv/bin/sentinela agent --role user
+Environment=SENTINELA_HOME=/var/lib/sentinela SENTINELA_CONFIG=/etc/sentinela/agent.yaml
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

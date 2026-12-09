@@ -1,0 +1,33 @@
+# docker compose --env-file .env -f deploy/docker-compose.yml up -d
+services:
+  sentinela:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    restart: unless-stopped
+    ports: ["8443:8443"]
+    env_file: ../.env
+    volumes:
+      - sentinela-data:/data
+      - ../config:/app/config:ro        # regras/playbooks/política editáveis sem rebuild (POST /api/v1/reload)
+      - ./certs:/certs:ro               # SENTINELA_TLS_CERT=/certs/server.crt SENTINELA_TLS_KEY=/certs/server.key
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  # Encaminhador do audit log do GitHub (Enterprise Cloud). Remova se não usar.
+  github-forwarder:
+    image: python:3.12-slim
+    restart: unless-stopped
+    profiles: ["github"]
+    env_file: ../.env
+    environment:
+      SENTINELA_URL: http://sentinela:8443
+      SENTINELA_TOKEN: ${SENTINELA_GITHUB_TOKEN}
+      GH_FORWARDER_STATE: /state/gh.json
+    volumes:
+      - ../integrations/github:/app:ro
+      - gh-state:/state
+    command: ["python", "/app/audit_log_forwarder.py"]
+
+volumes:
+  sentinela-data:
+  gh-state:

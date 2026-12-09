@@ -1,0 +1,3 @@
+[console_scripts]
+sentinela = sentinela.cli:main
+sentinela-server = sentinela.server.app:run

@@ -1,0 +1,18 @@
+{
+  "_comment": "Linux: /etc/opt/chrome/policies/managed/sentinela.json | macOS: perfil MDM com domínio com.google.Chrome",
+  "ExtensionInstallForcelist": ["EXTENSION_ID;https://clients2.google.com/service/update2/crx"],
+  "IncognitoModeAvailability": 1,
+  "DeveloperToolsAvailability": 2,
+  "3rdparty": {
+    "extensions": {
+      "EXTENSION_ID": {
+        "server_url": "https://sentinela.suaempresa.local:8443",
+        "ingest_token": "TOKEN_BROWSER",
+        "fingerprint_key": "MESMA_CHAVE_DA_POLITICA",
+        "mode": "enforce",
+        "block_severity": "medium",
+        "extra_protected_domains": ["ia-nao-aprovada.exemplo.com"]
+      }
+    }
+  }
+}
