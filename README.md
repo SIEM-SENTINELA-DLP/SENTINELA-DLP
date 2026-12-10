@@ -1,6 +1,6 @@
 # Sentinela DLP
 
-Monitoramento, detecção e **prevenção** de exfiltração de dados (código-fonte, credenciais, dados pessoais/LGPD) a partir das estações de trabalho, com correlação central, alertas e playbooks de resposta.
+Monitoramento, detecção e **prevenção** de exfiltração de dados (código-fonte, credenciais, dados pessoais/LGPD) a partir das estações de trabalho, com correlação central, alertas e playbooks de respostas.
 
 | Documento | Para quê |
 |---|---|
