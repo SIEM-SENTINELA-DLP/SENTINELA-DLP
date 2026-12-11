@@ -3,7 +3,7 @@
  * Em sites protegidos (IAs generativas, pastebins, file sharing...) intercepta, na fase de
  * captura e ANTES do site: colar, arrastar/soltar, seleção de arquivo para upload, Enter no
  * campo de prompt, clique em "Enviar" e submit de formulários. Se houver dado sensível acima
- * do limiar da política, a ação é cancelada, o usuário é avisado e o evento vai ao servidor.
+ * do limiar da política, a ação é cancelada, o usuário é avisado e o evento vai ao servidoor.
  */
 (() => {
   "use strict";
